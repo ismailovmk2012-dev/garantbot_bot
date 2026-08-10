@@ -427,10 +427,7 @@ def process_callback(callback):
         deals = user_data['deals']
         uname = user_data.get('username') or str(user_id)
         is_admin = (username and (username.lower() == ADMIN_USERNAME.lower() or username.lower() in [a.lower() for a in admins]))
-        if is_admin:
-            reviews = f"⭐️ {user_data['rating']} ({user_data['reviews_count']} отзывов)"
-        else:
-            reviews = f"⭐️ {user_data['rating']} ({user_data['reviews_count']} отзывов)"  # теперь у всех будет рейтинг
+        reviews = f"⭐️ {user_data['rating']} ({user_data['reviews_count']} отзывов)"
         text = (
             f"💰 <b>Ваш баланс в Гаранте:</b>\n"
             f"👤 <b>Юзернейм:</b> @{uname}\n"
@@ -493,7 +490,7 @@ def process_message(message):
         handle_start(chat_id)
         return
 
-    # ===== КОМАНДА HELP =====
+    # ===== HELP =====
     if text.startswith('/help'):
         if username and username.lower() == ADMIN_USERNAME.lower():
             help_text = (
@@ -503,7 +500,7 @@ def process_message(message):
                 "/cancel_deal <номер> — Отменить сделку (свою или любую, если вы админ)\n"
                 "/money @username сумма — Начислить деньги\n"
                 "/money off @username сумма — Списать деньги\n"
-                "/make_admin @username — Выдать админку (звёзды, отзывы)\n"
+                "/make_admin @username — Выдать админку\n"
                 "/remove_admin @username — Снять админку\n"
                 "/admins — Список админов\n"
                 "/set_reviews @username количество — Установить кол-во отзывов (5.0 звёзд)\n"
@@ -520,7 +517,7 @@ def process_message(message):
         send_message(chat_id, help_text)
         return
 
-    # ===== УСТАНОВКА ОТЗЫВОВ (только для главного админа) =====
+    # ===== SET_REVIEWS =====
     if text.startswith('/set_reviews'):
         if username and username.lower() == ADMIN_USERNAME.lower():
             parts = text.split()
@@ -646,7 +643,6 @@ def process_message(message):
         if not deal:
             send_message(chat_id, f"❌ Сделки #{deal_number} не существует.")
             return
-        # Проверяем, является ли пользователь админом или участником
         is_admin = (username and username.lower() == ADMIN_USERNAME.lower())
         if not is_admin and deal['seller_id'] != user_id and deal['buyer_id'] != user_id:
             send_message(chat_id, "❌ Вы не участник этой сделки.")
