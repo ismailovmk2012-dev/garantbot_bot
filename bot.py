@@ -460,7 +460,7 @@ def process_callback(callback):
             send_message(chat_id, text, get_back_keyboard())
         return
 
-    # ===== БЕЗОПАСНОСТЬ (обновлённый текст) =====
+    # ===== БЕЗОПАСНОСТЬ (ОБНОВЛЁННЫЙ ТЕКСТ) =====
     if data == 'security':
         text = (
             "🔰 <b>Правила безопасности Playerok</b>\n\n"
