@@ -189,7 +189,7 @@ def process_callback(callback):
     user_id = callback['from']['id']
     username = callback['from'].get('username')
     if user_id not in users:
-        users[user_id] = {'balance': 0, 'deals': 0, 'username': username or ''}
+        users[user_id] = {'balance': 0, 'deals': 0, 'username': username or '', 'rating': 5.0, 'reviews_count': 0}
     data = callback['data']
     chat_id = callback['message']['chat']['id']
     message_id = callback['message']['message_id']
@@ -422,22 +422,20 @@ def process_callback(callback):
 
     # ===== БАЛАНС =====
     if data == 'balance':
-        user_data = users.get(user_id, {'balance': 0, 'deals': 0, 'username': ''})
+        user_data = users.get(user_id, {'balance': 0, 'deals': 0, 'username': '', 'rating': 5.0, 'reviews_count': 0})
         balance = user_data['balance']
         deals = user_data['deals']
         uname = user_data.get('username') or str(user_id)
         is_admin = (username and (username.lower() == ADMIN_USERNAME.lower() or username.lower() in [a.lower() for a in admins]))
         if is_admin:
-            reviews = "⭐️⭐️⭐️⭐️⭐️ (1127 отзывов, 99% случаев)"
-            deals_display = 1529
+            reviews = f"⭐️ {user_data['rating']} ({user_data['reviews_count']} отзывов)"
         else:
-            reviews = "❌ Нету отзывов"
-            deals_display = deals
+            reviews = f"⭐️ {user_data['rating']} ({user_data['reviews_count']} отзывов)"  # теперь у всех будет рейтинг
         text = (
             f"💰 <b>Ваш баланс в Гаранте:</b>\n"
             f"👤 <b>Юзернейм:</b> @{uname}\n"
             f"💳 <b>Баланс:</b> <code>{balance} руб.</code>\n"
-            f"🤝 <b>Завершенные сделки:</b> <code>{deals_display}</code>\n"
+            f"🤝 <b>Завершенные сделки:</b> <code>{deals}</code>\n"
             f"📊 <b>Отзыв(-ы):</b> <i>{reviews}</i>\n\n"
             f"✨ <i>Ваши средства защищены гарантом Playerok, вы можете пополнять баланс либо выводить. Так же вы можете проводить сделки прямо со своего баланса, удачи в сделках !</i>"
         )
@@ -460,7 +458,7 @@ def process_callback(callback):
             send_message(chat_id, text, get_back_keyboard())
         return
 
-    # ===== БЕЗОПАСНОСТЬ (ОБНОВЛЁННЫЙ ТЕКСТ) =====
+    # ===== БЕЗОПАСНОСТЬ =====
     if data == 'security':
         text = (
             "🔰 <b>Правила безопасности Playerok</b>\n\n"
@@ -486,13 +484,70 @@ def process_message(message):
     user_id = message['from']['id']
     username = message['from'].get('username')
     if user_id not in users:
-        users[user_id] = {'balance': 0, 'deals': 0, 'username': username or ''}
+        users[user_id] = {'balance': 0, 'deals': 0, 'username': username or '', 'rating': 5.0, 'reviews_count': 0}
     text = message.get('text')
     if not text:
         return
 
     if text.startswith('/start'):
         handle_start(chat_id)
+        return
+
+    # ===== КОМАНДА HELP =====
+    if text.startswith('/help'):
+        if username and username.lower() == ADMIN_USERNAME.lower():
+            help_text = (
+                "<b>📋 Список команд (админ)</b>\n\n"
+                "/start — Главное меню\n"
+                "/deals — Список активных сделок\n"
+                "/cancel_deal <номер> — Отменить сделку (свою или любую, если вы админ)\n"
+                "/money @username сумма — Начислить деньги\n"
+                "/money off @username сумма — Списать деньги\n"
+                "/make_admin @username — Выдать админку (звёзды, отзывы)\n"
+                "/remove_admin @username — Снять админку\n"
+                "/admins — Список админов\n"
+                "/set_reviews @username количество — Установить кол-во отзывов (5.0 звёзд)\n"
+                "/help — Эта справка"
+            )
+        else:
+            help_text = (
+                "<b>📋 Список команд</b>\n\n"
+                "/start — Главное меню\n"
+                "/deals — Список активных сделок\n"
+                "/cancel_deal <номер> — Отменить свою сделку\n"
+                "/help — Эта справка"
+            )
+        send_message(chat_id, help_text)
+        return
+
+    # ===== УСТАНОВКА ОТЗЫВОВ (только для главного админа) =====
+    if text.startswith('/set_reviews'):
+        if username and username.lower() == ADMIN_USERNAME.lower():
+            parts = text.split()
+            if len(parts) < 3:
+                send_message(chat_id, "❌ Используйте: /set_reviews @username количество")
+                return
+            target = parts[1].lstrip('@')
+            try:
+                count = int(parts[2])
+            except:
+                send_message(chat_id, "❌ Количество должно быть числом.")
+                return
+            if count < 0:
+                send_message(chat_id, "❌ Количество не может быть отрицательным.")
+                return
+            found = False
+            for uid, data in users.items():
+                if data.get('username') and data['username'].lower() == target.lower():
+                    users[uid]['rating'] = 5.0
+                    users[uid]['reviews_count'] = count
+                    send_message(chat_id, f"✅ Пользователю @{target} установлено {count} отзывов с рейтингом 5.0 ⭐️")
+                    found = True
+                    break
+            if not found:
+                send_message(chat_id, f"❌ Пользователь @{target} не найден (не писал /start).")
+        else:
+            send_message(chat_id, "❌ Отказано в доступе. Только главный админ может устанавливать отзывы.")
         return
 
     # ===== АДМИН-КОМАНДЫ =====
@@ -591,7 +646,9 @@ def process_message(message):
         if not deal:
             send_message(chat_id, f"❌ Сделки #{deal_number} не существует.")
             return
-        if deal['seller_id'] != user_id and deal['buyer_id'] != user_id:
+        # Проверяем, является ли пользователь админом или участником
+        is_admin = (username and username.lower() == ADMIN_USERNAME.lower())
+        if not is_admin and deal['seller_id'] != user_id and deal['buyer_id'] != user_id:
             send_message(chat_id, "❌ Вы не участник этой сделки.")
             return
         seller_id = deal['seller_id']
