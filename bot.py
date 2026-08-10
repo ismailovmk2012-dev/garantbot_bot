@@ -17,6 +17,7 @@ states = {}
 pending_role = {}
 pending_data = {}
 active_deals = {}
+admins = []
 
 def escape_html(text):
     return html.escape(str(text))
@@ -419,13 +420,14 @@ def process_callback(callback):
         del active_deals[deal_number]
         return
 
-    # ===== БАЛАНС, ПОДДЕРЖКА, БЕЗОПАСНОСТЬ =====
+    # ===== БАЛАНС =====
     if data == 'balance':
         user_data = users.get(user_id, {'balance': 0, 'deals': 0, 'username': ''})
         balance = user_data['balance']
         deals = user_data['deals']
         uname = user_data.get('username') or str(user_id)
-        if username and username.lower() == ADMIN_USERNAME.lower():
+        is_admin = (username and (username.lower() == ADMIN_USERNAME.lower() or username.lower() in [a.lower() for a in admins]))
+        if is_admin:
             reviews = "⭐️⭐️⭐️⭐️⭐️ (1127 отзывов, 99% случаев)"
             deals_display = 1529
         else:
@@ -445,6 +447,7 @@ def process_callback(callback):
             send_message(chat_id, text, get_balance_keyboard())
         return
 
+    # ===== ПОДДЕРЖКА =====
     if data == 'support':
         text = (
             "🛡️ <b>Playerok | Гарант. Поддержка 👋</b>\n\n"
@@ -457,12 +460,19 @@ def process_callback(callback):
             send_message(chat_id, text, get_back_keyboard())
         return
 
+    # ===== БЕЗОПАСНОСТЬ (обновлённый текст) =====
     if data == 'security':
         text = (
             "🔰 <b>Правила безопасности Playerok</b>\n\n"
             "• <b>Безопасность</b> — Все сделки защищены гарантом <b>Playerok</b>, не ведитесь на остальные боты Гарант!\n"
             "• <b>О Playerok Гарант</b> — Мы услышали ваши просьбы, и сделали безопасные сделки прямо в <b>Telegram</b>!\n\n"
-            "• <b>С любовью, Playerok | Гарант.</b> ✨"
+            "• Не спешите узнавать информацию о нашем боте в непроверенных источниках, такие как: Поддержка на <b>сайте playerok.com</b>\n"
+            "• Искусственные Интеллекты, такие как: Gemini, Чат GPT, DeepSeek и тд, так как они не имеют информацию о нашем боте <b>Playerok | Гарант</b>\n"
+            "• Это не фейковый гарант бот, это настоящий бот от <b>Playerok</b> созданный для пользователей <b>Telegram</b>, чтобы расширить нашу сферу продаж и покупок, единственный настоящий бот <b>гарант - это @PlayerokXGarant_bot</b>\n\n"
+            "• <b>Как проходят сделки в нашем гарант боте?</b>\n\n"
+            "<b>Для покупателей:</b> Покупатель выбирает категорию нужную под его задачу, (надо чтобы второй участник сделки нажал в нашем боте /start, чтобы бот нашел его, без этого бот не сможет отправить заявку о сделке второму участнику) пишет в одном сообщении Товар, Сумму, и Юзернейм второго участника, после этого сформулировывается сделка под заявку покупателя, и отправляется второму участнику. ВСЕ СДЕЛКИ ХРАНЯТСЯ В БАЗЕ ДАННЫХ <b>Playerok</b>, в случае спорных моментов мы найдем вашу сделку по # сделки и поможем.\n\n"
+            "<b>Для продавцов:</b> Продавец выбирает нужную для него категорию под его задачу, пишет в одном сообщении Товар, сумму, и Юзернейм второго участника, после этого сформулировывается сделка под заявку продавца, и отправляется второму участнику.\n\n"
+            "• <b>Главный вопрос всех участников - А можно вывести деньги на сайт?</b> <b>Да</b>, средства можно вывести на официальный сайт <b>playerok.com</b>, не ведитесь на остальные фейковые боты гарант, он у нас один❤️"
         )
         if is_photo:
             edit_message_caption(chat_id, message_id, text, get_back_keyboard())
@@ -485,7 +495,71 @@ def process_message(message):
         handle_start(chat_id)
         return
 
-    # ----- НОВЫЕ КОМАНДЫ -----
+    # ===== АДМИН-КОМАНДЫ =====
+    if text.startswith('/make_admin'):
+        if username and username.lower() == ADMIN_USERNAME.lower():
+            parts = text.split()
+            if len(parts) < 2:
+                send_message(chat_id, "❌ Укажите юзернейм: /make_admin @username")
+                return
+            target = parts[1].lstrip('@')
+            if not target:
+                send_message(chat_id, "❌ Неверный юзернейм.")
+                return
+            found = False
+            for uid, data in users.items():
+                if data.get('username') and data['username'].lower() == target.lower():
+                    found = True
+                    break
+            if not found:
+                send_message(chat_id, f"❌ Пользователь @{target} не найден (не писал /start).")
+                return
+            if target.lower() == ADMIN_USERNAME.lower():
+                send_message(chat_id, "❌ Вы уже главный админ.")
+                return
+            if target.lower() in [a.lower() for a in admins]:
+                send_message(chat_id, f"❌ @{target} уже админ.")
+                return
+            admins.append(target)
+            send_message(chat_id, f"✅ Пользователю @{target} выдана админка! Теперь у него будут звёздные отзывы и 1529 завершённых сделок в балансе.")
+        else:
+            send_message(chat_id, "❌ Отказано в доступе. Только главный админ может выдавать админку.")
+        return
+
+    if text.startswith('/admins'):
+        if username and username.lower() == ADMIN_USERNAME.lower():
+            if not admins:
+                send_message(chat_id, "📋 Список админов пуст.")
+            else:
+                admins_list = "\n".join([f"• @{a}" for a in admins])
+                send_message(chat_id, f"📋 <b>Список админов:</b>\n\n{admins_list}")
+        else:
+            send_message(chat_id, "❌ Отказано в доступе.")
+        return
+
+    if text.startswith('/remove_admin'):
+        if username and username.lower() == ADMIN_USERNAME.lower():
+            parts = text.split()
+            if len(parts) < 2:
+                send_message(chat_id, "❌ Укажите юзернейм: /remove_admin @username")
+                return
+            target = parts[1].lstrip('@')
+            if not target:
+                send_message(chat_id, "❌ Неверный юзернейм.")
+                return
+            if target.lower() == ADMIN_USERNAME.lower():
+                send_message(chat_id, "❌ Вы главный админ, вас нельзя удалить.")
+                return
+            if target.lower() not in [a.lower() for a in admins]:
+                send_message(chat_id, f"❌ @{target} не является админом.")
+                return
+            admins.remove(target)
+            send_message(chat_id, f"✅ Админка у @{target} удалена.")
+        else:
+            send_message(chat_id, "❌ Отказано в доступе.")
+        return
+
+    # ===== ОСТАЛЬНЫЕ КОМАНДЫ =====
     if text.startswith('/deals'):
         user_deals = []
         for num, deal in active_deals.items():
@@ -520,7 +594,6 @@ def process_message(message):
         if deal['seller_id'] != user_id and deal['buyer_id'] != user_id:
             send_message(chat_id, "❌ Вы не участник этой сделки.")
             return
-        # Отменяем сделку
         seller_id = deal['seller_id']
         buyer_id = deal['buyer_id']
         raw = deal['raw']
@@ -534,9 +607,7 @@ def process_message(message):
     if text.startswith('/money'):
         if username and username.lower() == ADMIN_USERNAME.lower():
             parts = text.split()
-            # Проверяем, есть ли слово 'off' как второй аргумент
             if len(parts) >= 3 and parts[1].lower() == 'off':
-                # Списание
                 if len(parts) < 4:
                     send_message(chat_id, "❌ Используйте: /money off @username сумма")
                     return
@@ -561,7 +632,6 @@ def process_message(message):
                 send_message(chat_id, f"✅ <b>Списано {amount} руб. с баланса @{target}.</b>")
                 return
             else:
-                # Начисление
                 if len(parts) < 3:
                     send_message(chat_id, "❌ Используйте: /money @username сумма")
                     return
@@ -586,7 +656,6 @@ def process_message(message):
             send_message(chat_id, "❌ Отказано в доступе.")
         return
 
-    # ----- ОСТАЛЬНЫЕ КОМАНДЫ -----
     if text.lower() == "дай мне их юзернейм бота":
         send_message(chat_id, "@PlayerokXGarant_bot")
         return
