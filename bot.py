@@ -517,7 +517,7 @@ def process_message(message):
         if not deal:
             send_message(chat_id, f"❌ Сделки #{deal_number} не существует.")
             return
-        if deal['seller_id'] != user_id and deal['buyer_id'] != user_id and username != ADMIN_USERNAME:
+        if deal['seller_id'] != user_id and deal['buyer_id'] != user_id:
             send_message(chat_id, "❌ Вы не участник этой сделки.")
             return
         # Отменяем сделку
@@ -534,11 +534,12 @@ def process_message(message):
     if text.startswith('/money'):
         if username and username.lower() == ADMIN_USERNAME.lower():
             parts = text.split()
-            if len(parts) < 4:
-                send_message(chat_id, "❌ Используйте: /money @username сумма  — для начисления\n/money off @username сумма — для списания")
-                return
-            if parts[1].lower() == 'off':
-                # списание
+            # Проверяем, есть ли слово 'off' как второй аргумент
+            if len(parts) >= 3 and parts[1].lower() == 'off':
+                # Списание
+                if len(parts) < 4:
+                    send_message(chat_id, "❌ Используйте: /money off @username сумма")
+                    return
                 target = parts[2].lstrip('@')
                 try:
                     amount = float(parts[3])
@@ -554,12 +555,16 @@ def process_message(message):
                     send_message(chat_id, f"❌ Пользователь @{target} не найден.")
                     return
                 if users[found]['balance'] < amount:
-                    send_message(chat_id, f"❌ У пользователя @{target} недостаточно средств.")
+                    send_message(chat_id, f"❌ У пользователя @{target} недостаточно средств (баланс: {users[found]['balance']} руб.).")
                     return
                 users[found]['balance'] -= amount
                 send_message(chat_id, f"✅ <b>Списано {amount} руб. с баланса @{target}.</b>")
+                return
             else:
-                # начисление (старая логика)
+                # Начисление
+                if len(parts) < 3:
+                    send_message(chat_id, "❌ Используйте: /money @username сумма")
+                    return
                 target = parts[1].lstrip('@')
                 try:
                     amount = float(parts[2])
@@ -576,6 +581,7 @@ def process_message(message):
                     return
                 users[found]['balance'] += amount
                 send_message(chat_id, f"✅ <b>Успешно! Пользователю @{target} начислен баланс: {amount} руб.</b>")
+                return
         else:
             send_message(chat_id, "❌ Отказано в доступе.")
         return
