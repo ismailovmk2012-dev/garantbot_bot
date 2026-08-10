@@ -455,7 +455,7 @@ def process_callback(callback):
             send_message(chat_id, text, get_back_keyboard())
         return
 
-    # ===== БЕЗОПАСНОСТЬ =====
+    # ===== БЕЗОПАСНОСТЬ (возвращён полный текст) =====
     if data == 'security':
         text = (
             "🔰 <b>Правила безопасности Playerok</b>\n\n"
@@ -490,7 +490,7 @@ def process_message(message):
         handle_start(chat_id)
         return
 
-    # ===== HELP =====
+    # ===== HELP (показывает полный список только для главного админа) =====
     if text.startswith('/help'):
         if username and username.lower() == ADMIN_USERNAME.lower():
             help_text = (
