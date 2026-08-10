@@ -6,7 +6,7 @@ import random
 import re
 import html
 
-TOKEN = "8888839478:AAHUJqo7p0bhs_8xtHhYj_a7bvRrgSr2JK4"
+TOKEN = "8888839478:AAEIDQ0YklZYcnkkpDrTIgxalmKfFShuRkg"
 ADMIN_USERNAME = "k13_way"
 BASE_URL = "https://api.telegram.org/bot" + TOKEN + "/"
 
