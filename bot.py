@@ -248,7 +248,7 @@ def process_callback(callback):
         new_text = (
             "🔥 <b>Пополнить баланс в Гарант боте Playerok</b> стало гораздо легче!\n\n"
             "💰 Чтобы выполнить пополнение, вам нужно обратиться к нашему модеру и менеджеру\n\n"
-            "🧑‍💻 <b>Поддержка:</b> @sw1zyy01"
+            "🧑‍💻 <b>Поддержка:</b> @playerokevents"
         )
         if is_photo:
             edit_message_caption(chat_id, message_id, new_text, get_back_keyboard())
@@ -449,7 +449,7 @@ def process_callback(callback):
         text = (
             "🛡️ <b>Playerok | Гарант. Поддержка 👋</b>\n\n"
             "В случае спорных либо мошеннических моментов, всегда обращайтесь к поддержке с видео доказательствами, и описанием проблемы с номером сделки, вам всегда помогут!\n\n"
-            "👨‍💻 <b>Связаться с поддержкой:</b> @sw1zyy01"
+            "👨‍💻 <b>Связаться с поддержкой:</b> @playerokevents"
         )
         if is_photo:
             edit_message_caption(chat_id, message_id, text, get_back_keyboard())
@@ -485,10 +485,81 @@ def process_message(message):
         handle_start(chat_id)
         return
 
+    # ----- НОВЫЕ КОМАНДЫ -----
+    if text.startswith('/deals'):
+        user_deals = []
+        for num, deal in active_deals.items():
+            if deal['seller_id'] == user_id or deal['buyer_id'] == user_id:
+                user_deals.append(num)
+        if not user_deals:
+            send_message(chat_id, "❌ У вас нет активных сделок.")
+        else:
+            deals_text = "🔢 <b>Ваши активные сделки:</b>\n\n"
+            for num in user_deals:
+                deal = active_deals[num]
+                role = "Продавец" if deal['seller_id'] == user_id else "Покупатель"
+                deals_text += f"<b>#{num}</b> — {role} — {deal['raw'][:30]}...\n"
+            deals_text += "\nДля отмены напишите: /cancel_deal <номер>"
+            send_message(chat_id, deals_text)
+        return
+
+    if text.startswith('/cancel_deal'):
+        parts = text.split()
+        if len(parts) < 2:
+            send_message(chat_id, "❌ Укажите номер сделки: /cancel_deal 1234")
+            return
+        try:
+            deal_number = int(parts[1])
+        except:
+            send_message(chat_id, "❌ Неверный номер сделки.")
+            return
+        deal = active_deals.get(deal_number)
+        if not deal:
+            send_message(chat_id, f"❌ Сделки #{deal_number} не существует.")
+            return
+        if deal['seller_id'] != user_id and deal['buyer_id'] != user_id and username != ADMIN_USERNAME:
+            send_message(chat_id, "❌ Вы не участник этой сделки.")
+            return
+        # Отменяем сделку
+        seller_id = deal['seller_id']
+        buyer_id = deal['buyer_id']
+        raw = deal['raw']
+        cancel_text = f"❌ <b>Сделка #{deal_number} отменена.</b>\n\nИнформация: {raw}"
+        send_message(seller_id, cancel_text)
+        send_message(buyer_id, cancel_text)
+        del active_deals[deal_number]
+        send_message(chat_id, f"✅ Сделка #{deal_number} отменена.")
+        return
+
     if text.startswith('/money'):
         if username and username.lower() == ADMIN_USERNAME.lower():
             parts = text.split()
-            if len(parts) >= 3:
+            if len(parts) < 4:
+                send_message(chat_id, "❌ Используйте: /money @username сумма  — для начисления\n/money off @username сумма — для списания")
+                return
+            if parts[1].lower() == 'off':
+                # списание
+                target = parts[2].lstrip('@')
+                try:
+                    amount = float(parts[3])
+                except:
+                    send_message(chat_id, "❌ Неверная сумма.")
+                    return
+                found = None
+                for uid, data in users.items():
+                    if data.get('username') and data['username'].lower() == target.lower():
+                        found = uid
+                        break
+                if found is None:
+                    send_message(chat_id, f"❌ Пользователь @{target} не найден.")
+                    return
+                if users[found]['balance'] < amount:
+                    send_message(chat_id, f"❌ У пользователя @{target} недостаточно средств.")
+                    return
+                users[found]['balance'] -= amount
+                send_message(chat_id, f"✅ <b>Списано {amount} руб. с баланса @{target}.</b>")
+            else:
+                # начисление (старая логика)
                 target = parts[1].lstrip('@')
                 try:
                     amount = float(parts[2])
@@ -500,17 +571,16 @@ def process_message(message):
                     if data.get('username') and data['username'].lower() == target.lower():
                         found = uid
                         break
-                if found is not None:
-                    users[found]['balance'] += amount
-                    send_message(chat_id, f"✅ <b>Успешно! Пользователю @{target} начислен баланс: {amount} руб.</b>")
-                else:
-                    send_message(chat_id, f"❌ Пользователь @{target} не найден в базе.")
-            else:
-                send_message(chat_id, "❌ Используйте: /money @username сумма")
+                if found is None:
+                    send_message(chat_id, f"❌ Пользователь @{target} не найден.")
+                    return
+                users[found]['balance'] += amount
+                send_message(chat_id, f"✅ <b>Успешно! Пользователю @{target} начислен баланс: {amount} руб.</b>")
         else:
             send_message(chat_id, "❌ Отказано в доступе.")
         return
 
+    # ----- ОСТАЛЬНЫЕ КОМАНДЫ -----
     if text.lower() == "дай мне их юзернейм бота":
         send_message(chat_id, "@PlayerokXGarant_bot")
         return
